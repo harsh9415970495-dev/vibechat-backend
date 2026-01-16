@@ -7,12 +7,25 @@ const fs = require("fs");
 const path = require("path");
 
 const app = express();
-app.use(cors());
+
+/* ============ CORS ============ */
+app.use(cors({
+  origin: "*",
+  methods: ["GET", "POST"]
+}));
 app.use(express.json());
 
 const server = http.createServer(app);
 
-/* ============ UPLOAD FOLDER SETUP ============ */
+/* ============ SOCKET.IO ============ */
+const io = new Server(server, {
+  cors: {
+    origin: "*",
+    methods: ["GET", "POST"],
+  },
+});
+
+/* ============ UPLOAD FOLDER ============ */
 
 const uploadPath = path.join(__dirname, "uploads");
 
@@ -35,19 +48,12 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage });
 
+/* ============ UPLOAD API ============ */
+
 app.post("/upload", upload.single("photo"), (req, res) => {
   res.json({
-    image: `http://localhost:5000/uploads/${req.file.filename}`,
+    image: `/uploads/${req.file.filename}`,   // localhost hata diya
   });
-});
-
-/* ============ SOCKET.IO SETUP ============ */
-
-const io = new Server(server, {
-  cors: {
-    origin: "http://localhost:3000",
-    methods: ["GET", "POST"],
-  },
 });
 
 /* ============ CHAT SOCKET ============ */
@@ -81,10 +87,6 @@ io.on("connection", (socket) => {
     socket.to(socket.room).emit("user_stop_typing");
   });
 
-  socket.on("add_reaction", (data) => {
-    socket.to(socket.room).emit("reaction_added", data);
-  });
-
   socket.on("disconnect", () => {
     if (socket.username && socket.room) {
       socket.to(socket.room).emit("user_left", socket.username);
@@ -94,6 +96,8 @@ io.on("connection", (socket) => {
 
 /* ============ START SERVER ============ */
 
-server.listen(5000, () => {
-  console.log("Backend running on http://localhost:5000");
+const PORT = process.env.PORT || 5000;
+
+server.listen(PORT, () => {
+  console.log("Backend running on port", PORT);
 });
